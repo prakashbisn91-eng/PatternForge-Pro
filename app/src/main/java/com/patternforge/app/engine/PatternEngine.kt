@@ -2,6 +2,8 @@ package com.patternforge.app.engine
 
 import com.patternforge.app.model.AnomalyCell
 import com.patternforge.app.model.AnomalyPuzzle
+import com.patternforge.app.model.ChartRegimePuzzle
+import com.patternforge.app.model.FlashChunkPuzzle
 import com.patternforge.app.model.MatrixCellSpec
 import com.patternforge.app.model.PatternDomain
 import com.patternforge.app.model.PatternQuestion
@@ -576,6 +578,272 @@ object PatternEngine {
         return when (rng.nextInt(0, 3)) {
             0 -> generateSequenceQuestion(elo, rng)
             1 -> generateBongardQuestion(rng)
+            else -> generateRealWorldQuestion(rng)
+        }
+    }
+
+    // =========================================================================
+    // 7. GRANDMASTER FLASH CHUNKING (Structured Visual Memory Grid)
+    // =========================================================================
+    fun generateFlashChunkPuzzle(elo: Int = 1000, rng: Random = Random.Default): FlashChunkPuzzle {
+        val tier = eloToTier(elo)
+        val size = if (tier >= 3) 5 else 4
+        val count = when (tier) {
+            1 -> 4
+            2 -> 5
+            3 -> 6
+            else -> 7
+        }
+        val active = linkedSetOf<Pair<Int, Int>>()
+        // Seed structured chunks (symmetric pairs or L-clusters) like real Chess chunking!
+        val mode = rng.nextInt(0, 2)
+        if (mode == 0) {
+            // Horizontal mirror symmetry chunking
+            var attempts = 0
+            while (active.size < count && attempts < 40) {
+                val r = rng.nextInt(size)
+                val c = rng.nextInt((size + 1) / 2)
+                active.add(r to c)
+                if (active.size < count) active.add(r to (size - 1 - c))
+                attempts++
+            }
+        } else {
+            // Connected cluster chunking
+            var r = rng.nextInt(size)
+            var c = rng.nextInt(size)
+            active.add(r to c)
+            var attempts = 0
+            while (active.size < count && attempts < 60) {
+                val dirs = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1).shuffled(rng)
+                val next = dirs.map { (dr, dc) -> (r + dr) to (c + dc) }
+                    .firstOrNull { (nr, nc) -> nr in 0 until size && nc in 0 until size && (nr to nc) !in active }
+                if (next != null) {
+                    active.add(next)
+                    r = next.first
+                    c = next.second
+                } else {
+                    r = rng.nextInt(size)
+                    c = rng.nextInt(size)
+                    active.add(r to c)
+                }
+                attempts++
+            }
+        }
+        val previewMs = when (tier) {
+            1 -> 2800L
+            2 -> 2500L
+            3 -> 2200L
+            else -> 1900L
+        }
+        val hint = if (mode == 0) "Chunking Tip: Left-Right mirror symmetry ek single shape ki tarah yaad karo!"
+        else "Chunking Tip: Individual dots nahi, poora connected silhouette (L / T / Z shape) capture karo!"
+
+        return FlashChunkPuzzle(
+            id = "fl_${tier}_${rng.nextInt(100000)}",
+            gridSize = size,
+            activeCells = active.toSet(),
+            previewMs = previewMs,
+            chunkHint = hint
+        )
+    }
+
+    // =========================================================================
+    // 8. SIGNAL & CHART REGIME PREDICTOR (Live Canvas Curves)
+    // =========================================================================
+    fun generateChartRegimePuzzle(elo: Int = 1000, rng: Random = Random.Default): ChartRegimePuzzle {
+        val tier = eloToTier(elo)
+        val kind = rng.nextInt(0, 5)
+        val qid = "ch_${tier}_${rng.nextInt(100000)}"
+        return when (kind) {
+            0 -> ChartRegimePuzzle(
+                qid, tier, "Ascending Compression (Breakout)",
+                points = listOf(0.20f, 0.72f, 0.34f, 0.73f, 0.48f, 0.74f, 0.60f, 0.75f, 0.68f),
+                prompt = "Higher lows ek flat resistance ceiling (0.75) ko baar-baar press kar rahe hain. Highest-probability next regime?",
+                options = listOf("Upward Breakout above resistance", "Instant drop to 0.0", "Flat zero line", "Random noise"),
+                correctIndex = 0,
+                explanation = "Ascending Triangle compression: har dip pe buyers upar shift ho rahe hain (higher lows) jabki ceiling weak ho rahi hai => upward breakout bias!"
+            )
+            1 -> ChartRegimePuzzle(
+                qid, tier, "Mean-Reverting Oscillation",
+                points = listOf(0.50f, 0.82f, 0.52f, 0.20f, 0.48f, 0.80f, 0.51f, 0.22f, 0.49f, 0.81f),
+                prompt = "Signal baar-baar 0.50 mean ke aas-paas bounded channel (0.20–0.82) mein oscillate kar raha hai. Abhi peak (0.81) par hai — next move?",
+                options = listOf("Vertical spike to 2.0", "Reversion back toward 0.50 mean", "Stay frozen at 0.81", "Break below 0.0"),
+                correctIndex = 1,
+                explanation = "Stationary Mean-Reversion regime: extreme deviations from equilibrium (0.50) pull back toward the center!"
+            )
+            2 -> ChartRegimePuzzle(
+                qid, tier, "Exponential Acceleration Curve",
+                points = listOf(0.08f, 0.10f, 0.13f, 0.18f, 0.25f, 0.36f, 0.51f, 0.72f),
+                prompt = "Har step pe slope khud badh raha hai (positive 2nd derivative). Ye kaunsa growth regime hai?",
+                options = listOf("Logarithmic saturation", "Linear constant slope", "Exponential compounding curve", "Damped decay"),
+                correctIndex = 2,
+                explanation = "Constant percentage growth produces an upward-curving exponential trajectory — slope accelerates every period!"
+            )
+            3 -> ChartRegimePuzzle(
+                qid, tier, "Damped Harmonic Decay",
+                points = listOf(0.92f, 0.12f, 0.80f, 0.24f, 0.68f, 0.36f, 0.58f, 0.44f, 0.53f),
+                prompt = "Har swing ka amplitude chhota hota ja raha hai aur 0.50 pe converge ho raha hai. Next value kahan hogi?",
+                options = listOf("Near 0.48–0.52 equilibrium", "Back to 0.95", "Drop to 0.05", "Unbounded divergence"),
+                correctIndex = 0,
+                explanation = "Damped Oscillation (Negative Feedback): energy dissipate ho rahi hai, system stable equilibrium (~0.50) par settle hoga."
+            )
+            else -> ChartRegimePuzzle(
+                qid, tier, "Volatility Regime Shift",
+                points = listOf(0.48f, 0.51f, 0.49f, 0.52f, 0.50f, 0.49f, 0.85f, 0.22f, 0.91f),
+                prompt = "Pehle 6 periods ultra-calm the, phir achanak massive swings shuru ho gaye. Ye signal kya indicate karta hai?",
+                options = listOf("Structural Volatility Regime Shift (old calm assumptions broken)", "Normal calm trend", "Zero risk phase", "Perfect stability"),
+                correctIndex = 0,
+                explanation = "Regime Change Detection: jab variance achanak 5x jump kare, purane calm-market models fail ho jaate hain — turant risk-control mode mein aao!"
+            )
+        }
+    }
+
+    // =========================================================================
+    // 9. CIPHER & CODEBREAKING LAB (Procedural Crypto Patterns)
+    // =========================================================================
+    fun generateCipherQuestion(elo: Int = 1000, rng: Random = Random.Default): PatternQuestion {
+        val tier = eloToTier(elo)
+        val words = listOf("BRAIN", "LOGIC", "NEXUS", "POWER", "ALPHA", "QUANT", "CHESS", "PRIME", "FOCUS", "APEXX")
+        val targetWord = words.random(rng)
+        val sampleWord = words.first { it != targetWord }
+        val mode = if (tier <= 2) rng.nextInt(0, 2) else rng.nextInt(0, 3)
+        val qid = "cip_${tier}_${rng.nextInt(100000)}"
+
+        fun shiftChar(ch: Char, k: Int): Char = ('A'.code + ((ch.code - 'A'.code + k + 26) % 26)).toChar()
+
+        return when (mode) {
+            0 -> { // Caesar Shift
+                val shift = rng.nextInt(2, 6)
+                val encSample = sampleWord.map { shiftChar(it, shift) }.joinToString("")
+                val encTarget = targetWord.map { shiftChar(it, shift) }.joinToString("")
+                val d1 = targetWord.map { shiftChar(it, shift + 1) }.joinToString("")
+                val d2 = targetWord.map { shiftChar(it, shift - 1) }.joinToString("")
+                val d3 = encTarget.reversed()
+                val opts = listOf(encTarget, d1, d2, d3).distinct().let {
+                    if (it.size == 4) it.shuffled(rng) else (it + "ZZZZZ").take(4).shuffled(rng)
+                }
+                PatternQuestion(
+                    qid, PatternDomain.CIPHER_BREAKER, tier, "Caesar Shift Cipher",
+                    "Agar '$sampleWord' ko '$encSample' likha jata hai, toh '$targetWord' ka exact code kya hoga?",
+                    options = opts, correctIndex = opts.indexOf(encTarget),
+                    hiddenRule = "Har letter ko alphabet mein +$shift forward shift kiya gaya hai! $targetWord → $encTarget."
+                )
+            }
+            1 -> { // Progressive Position Shift (+1, +2, +3, +4, +5)
+                val encSample = sampleWord.mapIndexed { i, ch -> shiftChar(ch, i + 1) }.joinToString("")
+                val encTarget = targetWord.mapIndexed { i, ch -> shiftChar(ch, i + 1) }.joinToString("")
+                val d1 = targetWord.map { shiftChar(it, 1) }.joinToString("")
+                val d2 = targetWord.mapIndexed { i, ch -> shiftChar(ch, i + 2) }.joinToString("")
+                val d3 = targetWord.mapIndexed { i, ch -> shiftChar(ch, 5 - i) }.joinToString("")
+                val opts = listOf(encTarget, d1, d2, d3).shuffled(rng)
+                PatternQuestion(
+                    qid, PatternDomain.CIPHER_BREAKER, tier, "Progressive Step Cipher",
+                    "Agar '$sampleWord' → '$encSample', toh '$targetWord' → ?",
+                    options = opts, correctIndex = opts.indexOf(encTarget),
+                    hiddenRule = "Position-dependent shift: 1st letter +1, 2nd +2, 3rd +3, 4th +4, 5th +5! Result: $encTarget."
+                )
+            }
+            else -> { // Atbash Mirror (A<->Z, B<->Y)
+                fun atbash(w: String) = w.map { ('Z'.code - (it.code - 'A'.code)).toChar() }.joinToString("")
+                val encSample = atbash(sampleWord)
+                val encTarget = atbash(targetWord)
+                val d1 = encTarget.reversed()
+                val d2 = targetWord.map { shiftChar(it, 13) }.joinToString("")
+                val d3 = targetWord.map { shiftChar(it, -1) }.joinToString("")
+                val opts = listOf(encTarget, d1, d2, d3).shuffled(rng)
+                PatternQuestion(
+                    qid, PatternDomain.CIPHER_BREAKER, tier, "Atbash Mirror Cipher",
+                    "Mirror alphabet code mein '$sampleWord' → '$encSample'. Decode '$targetWord':",
+                    options = opts, correctIndex = opts.indexOf(encTarget),
+                    hiddenRule = "Atbash Mirror Invariant: A↔Z, B↔Y, C↔X (position sum = 27). $targetWord → $encTarget!"
+                )
+            }
+        }
+    }
+
+    // =========================================================================
+    // 10. DEDUCTIVE LOGIC MATRIX (Syllogism & Constraint Elimination)
+    // =========================================================================
+    private val deductionBank: List<PatternQuestion> = listOf(
+        PatternQuestion(
+            "ded_1", PatternDomain.DEDUCTION_MATRIX, 2, "Contrapositive Invariant",
+            "Premise: 'Agar baarish hoti hai, toh sadak geeli hoti hai.' Fact: 'Sadak geeli NAHI hai.' 100% logically guaranteed conclusion?",
+            options = listOf("Baarish nahi hui", "Baarish hui thi", "Kal baarish hogi", "Koi conclusion nahi"),
+            correctIndex = 0,
+            hiddenRule = "Modus Tollens / Contrapositive: (P → Q) aur (¬Q) ALWAYS guarantees (¬P). Sadak sukhi hai ⇒ baarish nahi hui!"
+        ),
+        PatternQuestion(
+            "ded_2", PatternDomain.DEDUCTION_MATRIX, 2, "Order Constraint Elimination",
+            "4 log A, B, C, D race mein finish karte hain. A, B se aage hai. C, D se aage hai. B, C se aage hai. Kaun EXACT 3rd aaya?",
+            options = listOf("A", "B", "C", "D"),
+            correctIndex = 2,
+            hiddenRule = "Transitive chain: A > B > C > D. Exact order = 1:A, 2:B, 3:C, 4:D => C is 3rd!"
+        ),
+        PatternQuestion(
+            "ded_3", PatternDomain.DEDUCTION_MATRIX, 3, "Knights & Knaves Truth Table",
+            "Island par Knights hamesha SACH bolte hain aur Knaves hamesha JHOOTH. Person X bolta hai: 'Main ek Knave hoon ya 2 + 2 = 5.' Kya ye statement possible hai?",
+            options = listOf(
+                "Haan, X ek Knight hai",
+                "Haan, X ek Knave hai",
+                "Impossible! Na Knight bol sakta hai na Knave",
+                "Sirf Sunday ko possible hai"
+            ),
+            correctIndex = 2,
+            hiddenRule = "Check both cases: Agar X Knight hota toh 'Knave OR False' = False (contradiction!). Agar X Knave hota toh 'True OR False' = True (contradiction!)."
+        ),
+        PatternQuestion(
+            "ded_4", PatternDomain.DEDUCTION_MATRIX, 3, "Syllogism Trap (Affirming Consequent)",
+            "Premise 1: Sabhi Grandmasters daily patterns practice karte hain. Premise 2: Rohan daily patterns practice karta hai. Kya ye 100% prove karta hai ki Rohan Grandmaster hai?",
+            options = listOf(
+                "Haan, 100% prove hota hai",
+                "Nahi! (All G are P) does NOT imply (All P are G)",
+                "Sirf agar Rohan chess khele",
+                "Haan, reverse hamesha true hota hai"
+            ),
+            correctIndex = 1,
+            hiddenRule = "Classic Fallacy: G ⊂ P ka matlab P ⊂ G nahi hota! Rohan practice set P mein hai, par zaroori nahi ki abhi G ke andar ho."
+        ),
+        PatternQuestion(
+            "ded_5", PatternDomain.DEDUCTION_MATRIX, 4, "3-Box Label Inversion",
+            "3 boxes hain: 'Apples', 'Oranges', 'Mixed'. SAARE labels GALAT lage hain. Tum sirf 1 box se 1 fruit nikaal sakte ho. Kis box se nikaaloge taaki teeno boxes 100% sahi label ho jayein?",
+            options = listOf(
+                "'Apples' wale box se",
+                "'Oranges' wale box se",
+                "'Mixed' wale box se",
+                "1 fruit se impossible hai"
+            ),
+            correctIndex = 2,
+            hiddenRule = "'Mixed' label galat hai ⇒ wo box 100% pure Apples ya pure Oranges hai! 1 fruit nikaalte hi uska asli content pata chal jayega aur baaki dono forced ho jayenge!"
+        )
+    )
+
+    fun generateDeductionQuestion(rng: Random = Random.Default): PatternQuestion =
+        deductionBank.random(rng).copy(id = "ded_${rng.nextInt(100000)}")
+
+    // Build a 10-round Daily Adaptive Workout weighted toward the user's weakest domain
+    fun buildDailyAdaptivePlan(weakest: PatternDomain): List<PatternDomain> {
+        val core = listOf(
+            weakest,
+            PatternDomain.RAVEN_MATRIX,
+            PatternDomain.SPATIAL_ROTATION,
+            PatternDomain.FLASH_CHUNKING,
+            PatternDomain.SEQUENCE_DECODER,
+            PatternDomain.ANOMALY_HUNTER,
+            PatternDomain.CHART_REGIMES,
+            PatternDomain.RULE_INDUCTION,
+            PatternDomain.CIPHER_BREAKER,
+            PatternDomain.REAL_WORLD_SIGNALS
+        )
+        return core.take(10)
+    }
+
+    // Updated Blitz generator across 5 fast-recognition domains
+    fun generateBlitzQuestionV2(elo: Int, rng: Random = Random.Default): PatternQuestion {
+        return when (rng.nextInt(0, 5)) {
+            0 -> generateSequenceQuestion(elo, rng)
+            1 -> generateBongardQuestion(rng)
+            2 -> generateCipherQuestion(elo, rng)
+            3 -> generateDeductionQuestion(rng)
             else -> generateRealWorldQuestion(rng)
         }
     }

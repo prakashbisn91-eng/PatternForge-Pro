@@ -20,14 +20,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -50,17 +55,21 @@ import androidx.compose.ui.unit.sp
 import com.patternforge.app.engine.PatternEngine
 import com.patternforge.app.model.PatternDomain
 import com.patternforge.app.model.PatternProgressState
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
     state: PatternProgressState,
     onOpenDomain: (PatternDomain) -> Unit,
+    onStartDailyWorkout: () -> Unit,
     onOpenBlitz: () -> Unit,
     onOpenRoadmap: () -> Unit
 ) {
     val accuracy = if (state.totalSolved > 0) (state.totalCorrect * 100) / state.totalSolved else 0
     val goalPct = (state.todaySolved.toFloat() / state.settings.dailyTargetDrills.coerceAtLeast(1)).coerceIn(0f, 1f)
     val weakest = state.weakestDomain()
+    val avgSec = state.avgResponseSec()
+    val speedLabel = if (avgSec > 0f) String.format(Locale.US, "%.1fs", avgSec) else "--"
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -87,7 +96,7 @@ fun HomeScreen(
                     ) {
                         Column {
                             Text(
-                                text = "PatternForge Pro",
+                                text = "PatternForge Pro v2.0",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
@@ -119,9 +128,9 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         HeroStat("Pattern ELO", "${state.patternElo}", Color(0xFF38BDF8))
-                        HeroStat("Peak ELO", "${state.peakElo}", Color(0xFFA855F7))
                         HeroStat("Accuracy", "$accuracy%", Color(0xFF34D399))
-                        HeroStat("Best Blitz", "${state.bestBlitzScore}", Color(0xFFFBBF24))
+                        HeroStat("Avg Speed", speedLabel, Color(0xFFA855F7))
+                        HeroStat("Workouts", "${state.dailyWorkoutsCompleted}", Color(0xFFFBBF24))
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,15 +152,26 @@ fun HomeScreen(
                         )
                     }
 
+                    Button(
+                        onClick = onStartDailyWorkout,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Start Daily 10-Round Adaptive Workout (+120 XP)", fontWeight = FontWeight.ExtraBold)
+                    }
+
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        OutlinedButton(
                             onClick = { onOpenDomain(weakest) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFA855F7))
                         ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Train Weakest", fontWeight = FontWeight.Bold)
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFFA855F7), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Train Weakest", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onOpenBlitz,
@@ -168,7 +188,7 @@ fun HomeScreen(
             }
         }
 
-        // 365-Day Phase Banner
+        // 365-Day Phase & Radar Banner
         item {
             Card(
                 modifier = Modifier
@@ -185,7 +205,7 @@ fun HomeScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(state.currentPhase365(), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                         Text(
-                            "Adaptive Weakest Domain: ${weakest.title} (ELO ${state.eloFor(weakest)})",
+                            "Weakest Focus: ${weakest.title} (ELO ${state.eloFor(weakest)}) • Tap for Radar & Badges",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -197,7 +217,7 @@ fun HomeScreen(
 
         item {
             Text(
-                text = "6 Elite Pattern Recognition Labs",
+                text = "10 Elite Pattern Recognition Labs",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -211,9 +231,13 @@ fun HomeScreen(
             val icon = when (domain) {
                 PatternDomain.RAVEN_MATRIX -> Icons.Rounded.GridView
                 PatternDomain.SPATIAL_ROTATION -> Icons.Rounded.Radar
-                PatternDomain.SEQUENCE_DECODER -> Icons.Rounded.Timeline
+                PatternDomain.FLASH_CHUNKING -> Icons.Rounded.FlashOn
+                PatternDomain.CHART_REGIMES -> Icons.Rounded.ShowChart
                 PatternDomain.ANOMALY_HUNTER -> Icons.Rounded.AutoAwesome
+                PatternDomain.SEQUENCE_DECODER -> Icons.Rounded.Timeline
                 PatternDomain.RULE_INDUCTION -> Icons.Rounded.Science
+                PatternDomain.CIPHER_BREAKER -> Icons.Rounded.LockOpen
+                PatternDomain.DEDUCTION_MATRIX -> Icons.Rounded.AccountTree
                 PatternDomain.REAL_WORLD_SIGNALS -> Icons.Rounded.Psychology
             }
 

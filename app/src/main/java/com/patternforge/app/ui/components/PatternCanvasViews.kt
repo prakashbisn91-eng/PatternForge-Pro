@@ -157,3 +157,106 @@ fun AnomalyCellCanvas(cell: AnomalyCell, modifier: Modifier = Modifier) {
         modifier = modifier
     )
 }
+
+@Composable
+fun SignalChartCanvas(
+    points: List<Float>,
+    accent: Color = Color(0xFF22C55E),
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        if (points.size < 2) return@Canvas
+        val pad = 18f
+        val w = size.width - pad * 2
+        val h = size.height - pad * 2
+
+        // Subtle horizontal reference grid
+        for (i in 0..4) {
+            val y = pad + h * (i / 4f)
+            drawLine(
+                color = Color.White.copy(alpha = 0.08f),
+                start = Offset(pad, y),
+                end = Offset(size.width - pad, y),
+                strokeWidth = 1.5f
+            )
+        }
+
+        val stepX = w / (points.size - 1).coerceAtLeast(1)
+        val path = Path()
+        val coords = points.mapIndexed { idx, v ->
+            val x = pad + idx * stepX
+            val y = pad + h * (1f - v.coerceIn(0f, 1f))
+            Offset(x, y)
+        }
+
+        coords.forEachIndexed { i, pt ->
+            if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+        }
+        drawPath(path = path, color = accent, style = Stroke(width = 5f))
+
+        coords.forEachIndexed { idx, pt ->
+            drawCircle(
+                color = if (idx == coords.lastIndex) Color(0xFFFBBF24) else accent,
+                radius = if (idx == coords.lastIndex) 8f else 5f,
+                center = pt
+            )
+        }
+    }
+}
+
+@Composable
+fun CognitiveRadarCanvas(
+    normalizedScores: List<Float>, // 6 values in 0f..1f
+    accent: Color = Color(0xFF38BDF8),
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val count = normalizedScores.size.coerceAtLeast(3)
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val maxR = minOf(size.width, size.height) * 0.42f
+
+        // Concentric webs
+        for (ring in 1..4) {
+            val r = maxR * (ring / 4f)
+            val web = Path()
+            for (i in 0 until count) {
+                val angle = Math.toRadians((360.0 / count) * i - 90.0)
+                val x = cx + (r * cos(angle)).toFloat()
+                val y = cy + (r * sin(angle)).toFloat()
+                if (i == 0) web.moveTo(x, y) else web.lineTo(x, y)
+            }
+            web.close()
+            drawPath(web, color = Color.White.copy(alpha = 0.14f), style = Stroke(width = 1.5f))
+        }
+
+        // Axis spokes
+        for (i in 0 until count) {
+            val angle = Math.toRadians((360.0 / count) * i - 90.0)
+            drawLine(
+                color = Color.White.copy(alpha = 0.14f),
+                start = Offset(cx, cy),
+                end = Offset(cx + (maxR * cos(angle)).toFloat(), cy + (maxR * sin(angle)).toFloat()),
+                strokeWidth = 1.5f
+            )
+        }
+
+        // Filled data polygon
+        val poly = Path()
+        val pts = mutableListOf<Offset>()
+        for (i in 0 until count) {
+            val v = normalizedScores[i].coerceIn(0.12f, 1f)
+            val angle = Math.toRadians((360.0 / count) * i - 90.0)
+            val x = cx + (maxR * v * cos(angle)).toFloat()
+            val y = cy + (maxR * v * sin(angle)).toFloat()
+            pts.add(Offset(x, y))
+            if (i == 0) poly.moveTo(x, y) else poly.lineTo(x, y)
+        }
+        poly.close()
+        drawPath(poly, color = accent.copy(alpha = 0.28f), style = Fill)
+        drawPath(poly, color = accent, style = Stroke(width = 4f))
+        pts.forEach { p ->
+            drawCircle(color = Color(0xFFFBBF24), radius = 6f, center = p)
+        }
+    }
+}

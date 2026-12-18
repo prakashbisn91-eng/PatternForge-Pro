@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.patternforge.app.data.PatternRepo
+import com.patternforge.app.engine.PatternEngine
 import com.patternforge.app.model.PatternDomain
 import com.patternforge.app.ui.screens.BlitzScreen
 import com.patternforge.app.ui.screens.DrillArenaScreen
@@ -50,6 +51,7 @@ private fun PatternForgeRoot(repo: PatternRepo) {
     var state by remember { mutableStateOf(repo.load()) }
     var activeTab by remember { mutableIntStateOf(0) }
     var activeDomain by remember { mutableStateOf<PatternDomain?>(null) }
+    var activeDailyPlan by remember { mutableStateOf<List<PatternDomain>?>(null) }
 
     val navItems = listOf(
         NavItem("Labs", Icons.Rounded.GridView),
@@ -62,13 +64,21 @@ private fun PatternForgeRoot(repo: PatternRepo) {
         darkMode = state.settings.darkMode,
         accent = state.settings.accent
     ) {
-        if (activeDomain != null) {
+        if (activeDomain != null || activeDailyPlan != null) {
+            val startDomain = activeDailyPlan?.firstOrNull() ?: activeDomain ?: PatternDomain.RAVEN_MATRIX
             DrillArenaScreen(
-                domain = activeDomain!!,
+                domain = startDomain,
                 state = state,
-                onBack = { activeDomain = null },
-                onRecordResult = { dom, ok, prompt, rule, xp ->
-                    state = repo.recordResult(state, dom, ok, prompt, rule, xp)
+                dailyPlan = activeDailyPlan,
+                onBack = {
+                    activeDomain = null
+                    activeDailyPlan = null
+                },
+                onRecordResult = { dom, ok, prompt, rule, xp, rtMs ->
+                    state = repo.recordResult(state, dom, ok, prompt, rule, xp, rtMs)
+                },
+                onCompleteDailyWorkout = {
+                    state = repo.recordDailyWorkoutComplete(state)
                 }
             )
         } else {
@@ -94,7 +104,14 @@ private fun PatternForgeRoot(repo: PatternRepo) {
                     when (activeTab) {
                         0 -> HomeScreen(
                             state = state,
-                            onOpenDomain = { activeDomain = it },
+                            onOpenDomain = {
+                                activeDailyPlan = null
+                                activeDomain = it
+                            },
+                            onStartDailyWorkout = {
+                                activeDomain = null
+                                activeDailyPlan = PatternEngine.buildDailyAdaptivePlan(state.weakestDomain())
+                            },
                             onOpenBlitz = { activeTab = 1 },
                             onOpenRoadmap = { activeTab = 2 }
                         )

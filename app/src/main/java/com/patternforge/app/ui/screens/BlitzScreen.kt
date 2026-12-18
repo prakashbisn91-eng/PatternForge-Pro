@@ -57,7 +57,7 @@ fun BlitzScreen(
     var score by remember { mutableIntStateOf(0) }
     var combo by remember { mutableIntStateOf(0) }
     var maxCombo by remember { mutableIntStateOf(0) }
-    var currentQ by remember { mutableStateOf(PatternEngine.generateBlitzQuestion(state.patternElo, Random(System.nanoTime()))) }
+    var currentQ by remember { mutableStateOf(PatternEngine.generateBlitzQuestionV2(state.patternElo, Random(System.nanoTime()))) }
     var feedback by remember { mutableStateOf("") }
 
     LaunchedEffect(running) {
@@ -94,9 +94,9 @@ fun BlitzScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(56.dp))
-                    Text("Rapid Intuition Mode", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    Text("Rapid Intuition Mode v2.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                     Text(
-                        "60 seconds • 3 Hearts • Streak Multipliers (2x / 3x / 5x). Train sub-second pattern recognition!",
+                        "60 seconds • 3 Hearts • 5 Fast Domains (Sequences, Bongard, Ciphers, Deduction, Real Signals) • 2x / 3x / 5x Combo Multipliers!",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -104,7 +104,7 @@ fun BlitzScreen(
                     Button(
                         onClick = {
                             timeLeft = 60; hearts = 3; score = 0; combo = 0; maxCombo = 0; feedback = ""
-                            currentQ = PatternEngine.generateBlitzQuestion(state.patternElo, Random(System.nanoTime()))
+                            currentQ = PatternEngine.generateBlitzQuestionV2(state.patternElo, Random(System.nanoTime()))
                             finished = false; running = true
                         },
                         shape = RoundedCornerShape(14.dp),
@@ -134,7 +134,7 @@ fun BlitzScreen(
                     Button(
                         onClick = {
                             timeLeft = 60; hearts = 3; score = 0; combo = 0; maxCombo = 0; feedback = ""
-                            currentQ = PatternEngine.generateBlitzQuestion(state.patternElo, Random(System.nanoTime()))
+                            currentQ = PatternEngine.generateBlitzQuestionV2(state.patternElo, Random(System.nanoTime()))
                             finished = false; running = true
                         },
                         shape = RoundedCornerShape(14.dp),
@@ -200,7 +200,7 @@ fun BlitzScreen(
                                 SoundFx.playWrong(state.settings.soundEnabled)
                             }
                             if (hearts > 0) {
-                                currentQ = PatternEngine.generateBlitzQuestion(state.patternElo, Random(System.nanoTime()))
+                                currentQ = PatternEngine.generateBlitzQuestionV2(state.patternElo, Random(System.nanoTime()))
                             }
                         },
                     shape = RoundedCornerShape(14.dp),
